@@ -841,5 +841,59 @@ syncAudioUI();renderModes();
 if(location.hash==='#debug'){window.__G=()=>G;window.__A=()=>AC}
 })();
 </script>
+<script>
+window.STAR_CFG = {score:'#rScore',marks:[200,500]};
+/* Sao sticker 1-3 ở màn kết quả. Mốc [2 sao, 3 sao] tính cho lượt 30 giây, lượt dài hơn thì nhân lên. */
+(() => {
+  const C = window.STAR_CFG, FACTOR = { 30: 1, 45: 1.5, 60: 2, classic: 2 };
+  let mode = 30;
+  const read = el => {
+    if (!el) return null;
+    const v = [el.dataset.mode, el.dataset.m, el.dataset.t, el.dataset.time, el.dataset.arg].find(Boolean);
+    const m = String(v || el.textContent || '').match(/classic|cổ điển|(?:^|\D)(30|45|60)(?!\d)/i);
+    return m ? (m[1] ? +m[1] : 'classic') : null;
+  };
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-mode],[data-m],[data-t],[data-time],[data-arg]');
+    const v = read(b); if (v) mode = v;
+  }, true);
+  const css = document.createElement('style');
+  css.textContent = `.st-box{flex:none;text-align:center;margin:6px auto;width:100%;grid-column:1/-1}
+  .st-row{display:flex;justify-content:center;align-items:flex-end;gap:6px}
+  .st-row svg{width:40px;height:40px;animation:stpop .45s cubic-bezier(.3,1.7,.5,1) both}
+  .st-row svg:nth-child(2){width:54px;height:54px;animation-delay:.15s}.st-row svg:nth-child(3){animation-delay:.3s}
+  .st-box p{margin:2px 0 0;font:700 13px/1.35 system-ui,sans-serif;color:inherit}
+  @keyframes stpop{from{transform:scale(0) rotate(-40deg)}to{transform:none}}`;
+  document.head.appendChild(css);
+  const star = on => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.3 6.8.9-5 4.7 1.3 6.8L12 17.4l-6.100 3.3 1.3-6.8-5-4.7 6.8-.9z" fill="${on ? '#ffd23f' : '#dcd8e6'}" stroke="#4b3a78" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+  const visible = el => {
+    if (!el || !el.getClientRects().length) return false;
+    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+      const s = getComputedStyle(n);
+      if (s.visibility === 'hidden' || +s.opacity < .05 || s.display === 'none') return false;
+    }
+    return true;
+  };
+  let box = null, shown = '';
+  const clear = () => { if (box) box.remove(); box = null; shown = ''; };
+  setInterval(() => {
+    const el = C.find ? C.find() : document.querySelector(C.score);
+    if (!visible(el) || (C.when && !C.when())) return clear();
+    const m = el.textContent.match(C.re || /(\d[\d.,]*)/);
+    if (!m) return clear();
+    const score = +(m[1] || m[2]).replace(/[.,]/g, '');
+    const near = el.closest('[role=dialog],.card,.modal,.panel,.dialog,.box') || el.parentElement;
+    const k = FACTOR[((near.textContent.match(/(30|45|60) giây/) || [])[1]) || mode] || 1;
+    const two = Math.round(C.marks[0] * k), three = Math.round(C.marks[1] * k);
+    const n = score >= three ? 3 : score >= two ? 2 : 1;
+    const sig = score + '/' + n;
+    if (sig === shown && box && box.isConnected) return;
+    clear(); shown = sig;
+    box = document.createElement('div'); box.className = 'st-box'; box.dataset.stars = n;
+    box.innerHTML = `<div class="st-row">${star(n >= 2)}${star(true)}${star(n >= 3)}</div><p>${['Cố lên nhé!', 'Khá lắm!', 'Xuất sắc!'][n - 1]}${n < 3 ? ` Thêm ${(n === 1 ? two : three) - score} điểm để được ${n + 1} sao.` : ''}</p>`;
+    (C.at ? C.at(el) : el).insertAdjacentElement('afterend', box);
+  }, 300);
+})();
+</script>
 </body>
 </html>
